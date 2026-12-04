@@ -20,7 +20,8 @@ import {
   leerBorrador,
   type Paso,
 } from "@/lib/estado";
-import type { Entradas, KitsOpcion, OpcionesFormulario, RespuestaExtraccion } from "@/lib/tipos";
+import { SIN_OCULTOS } from "@/lib/graficoFinanciacion";
+import type { Entradas, KitsOpcion, OcultosFinanciacion, OpcionesFormulario, RespuestaExtraccion } from "@/lib/tipos";
 
 const sinSuscripcion = () => () => {};
 
@@ -77,6 +78,7 @@ function Asistente({ alSalir }: { alSalir?: () => void }) {
   const [extraccion, setExtraccion] = useState<RespuestaExtraccion | null>(borrador?.extraccion ?? null);
   const [opcionesPpt, setOpcionesPpt] = useState<KitsOpcion[] | null>(borrador?.opcionesPpt ?? null);
   const [cantidadOpcionesPpt, setCantidadOpcionesPpt] = useState<number | null>(borrador?.cantidadOpcionesPpt ?? null);
+  const [ocultosFinanciacion, setOcultosFinanciacion] = useState<OcultosFinanciacion>(borrador?.ocultosFinanciacion ?? SIN_OCULTOS);
   const [archivos, setArchivos] = useState<File[]>([]);
   const [opciones, setOpciones] = useState<OpcionesFormulario | null>(null);
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
@@ -89,8 +91,8 @@ function Asistente({ alSalir }: { alSalir?: () => void }) {
   }, []);
 
   useEffect(() => {
-    guardarBorrador({ paso, entradas, extraccion, opcionesPpt, cantidadOpcionesPpt });
-  }, [paso, entradas, extraccion, opcionesPpt, cantidadOpcionesPpt]);
+    guardarBorrador({ paso, entradas, extraccion, opcionesPpt, cantidadOpcionesPpt, ocultosFinanciacion });
+  }, [paso, entradas, extraccion, opcionesPpt, cantidadOpcionesPpt, ocultosFinanciacion]);
 
   const actualizar = useCallback((c: Partial<Entradas>) => setEntradas((e) => ({ ...e, ...c })), []);
 
@@ -102,6 +104,7 @@ function Asistente({ alSalir }: { alSalir?: () => void }) {
     setExtraccion(null);
     setOpcionesPpt(null);
     setCantidadOpcionesPpt(null);
+    setOcultosFinanciacion(SIN_OCULTOS);
     setArchivos([]);
     setPaso("Facturas");
   };
@@ -152,6 +155,7 @@ function Asistente({ alSalir }: { alSalir?: () => void }) {
             setExtraccion(r);
             // Facturas nuevas = análisis nuevo: no se arrastran los datos del cliente anterior.
             setEntradas((e) => aplicarSugerencias(entradasNuevoAnalisis(e), r));
+            setOcultosFinanciacion(SIN_OCULTOS);
             setPaso("Consumos");
           }}
           alSaltear={() => setPaso("Consumos")}
@@ -196,6 +200,8 @@ function Asistente({ alSalir }: { alSalir?: () => void }) {
           opciones={opciones}
           opcionesPpt={opcionesPpt}
           cantidadOpcionesPpt={cantidadOpcionesPpt}
+          ocultosFinanciacion={ocultosFinanciacion}
+          alCambiarOcultos={setOcultosFinanciacion}
           alCambiar={actualizar}
           alVolver={() => setPaso("Opciones")}
           alNueva={nueva}

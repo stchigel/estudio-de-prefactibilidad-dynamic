@@ -2,6 +2,7 @@ import type {
   Alerta,
   Entradas,
   KitsOpcion,
+  OcultosFinanciacion,
   OpcionesFormulario,
   RespuestaExtraccion,
   Resultado,
@@ -96,6 +97,7 @@ export const api = {
       diapositivasExcluidas: number[];
       textoBancario: string;
       textoCfi: string;
+      graficoFinanciacion: OcultosFinanciacion;
       imagenes: Partial<Record<"logo" | "planta" | "montaje", File>>;
     },
   ): Promise<void> {
@@ -108,6 +110,7 @@ export const api = {
         diapositivas_excluidas: opciones.diapositivasExcluidas,
         texto_bancario: opciones.textoBancario || null,
         texto_cfi: opciones.textoCfi || null,
+        grafico_financiacion: opciones.graficoFinanciacion,
       }),
     );
     for (const [nombre, archivo] of Object.entries(opciones.imagenes)) if (archivo) datos.append(nombre, archivo);

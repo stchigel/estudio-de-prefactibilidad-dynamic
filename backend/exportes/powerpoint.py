@@ -20,6 +20,7 @@ from PIL import Image
 from pptx import Presentation
 from pptx.chart.data import CategoryChartData
 from pptx.dml.color import RGBColor
+from pptx.enum.dml import MSO_THEME_COLOR
 from pptx.util import Cm, Emu, Pt
 
 from motor.catalogo import catalogo_vigente
@@ -33,6 +34,7 @@ ANIOS_VIDA_UTIL = 25
 FILAS_OPCIONES_PLANTILLA = 6  # filas de datos que entran con el tamaño original
 ALTO_DISPONIBLE_FILAS = 2_350_000  # EMU entre el encabezado de la tabla y la nota al pie
 COLOR_AHORRO_NETO = "2B231E"  # tinta de la plantilla: la línea se distingue de las barras
+COLORES_BARRAS = {"pagos": MSO_THEME_COLOR.ACCENT_1, "ahorros": MSO_THEME_COLOR.ACCENT_2}  # los de la plantilla
 RESALTADO_RECOMENDADA = RGBColor(0xFD, 0xE4, 0xE4)  # rojo muy claro, acorde a la marca
 
 
@@ -75,6 +77,15 @@ class OpcionPpt:
     resultado: Resultado
 
 
+@dataclass(frozen=True)
+class OcultosFinanciacion:
+    """Lo que se ocultó del gráfico de financiamiento en la app. Series: pagos, ahorros, neto; semestres desde 1."""
+
+    series: frozenset[str] = frozenset()
+    semestres: frozenset[int] = frozenset()
+    puntos: frozenset[tuple[str, int]] = frozenset()  # (serie, semestre)
+
+
 @dataclass
 class DatosPpt:
     entradas: Entradas
@@ -85,6 +96,7 @@ class DatosPpt:
     texto_cfi: str | None = None  # bloque CFI de la diapositiva 10 (vacío = sin bloque)
     diapositivas_excluidas: frozenset[int] = frozenset()  # números de DIAPOSITIVAS desactivadas
     imagenes: dict[str, bytes] = field(default_factory=dict)  # logo, planta, montaje
+    ocultos_financiacion: OcultosFinanciacion = field(default_factory=OcultosFinanciacion)
 
 
 # ------------------------------------------------------------------ formato es-AR
@@ -469,13 +481,33 @@ def _grafico_financiacion(slide, d: DatosPpt) -> None:
         return
     fin = d.resultado.financiacion
     moneda = "dólares" if d.entradas.financiacion.moneda == Moneda.DOLARES else "pesos"
+    ocultos = d.ocultos_financiacion
+    semestres = [s for s in range(1, len(fin.pagos_semestrales) + 1) if s not in ocultos.semestres]
+    visibles = []  # (clave, nombre, valores): un punto oculto va en None y queda como hueco
+    for clave, nombre, valores in (
+        ("pagos", "Pagos", fin.pagos_semestrales),
+        ("ahorros", "Ahorros", fin.ahorros_semestrales),
+        ("neto", "Ahorro neto acumulado", fin.ahorro_neto_acumulado_semestral),
+    ):
+        if clave not in ocultos.series:
+            puntos = [None if (clave, s) in ocultos.puntos else valores[s - 1] for s in semestres]
+            visibles.append((clave, f"{nombre} en {moneda}", puntos))
+    if all(v is None for _, _, puntos in visibles for v in puntos):
+        _eliminar_forma(f)
+        return
     datos = CategoryChartData()
-    datos.categories = [f"S{i}" for i in range(1, len(fin.pagos_semestrales) + 1)]  # semestres
-    datos.add_series(f"Pagos en {moneda}", fin.pagos_semestrales)
-    datos.add_series(f"Ahorros en {moneda}", fin.ahorros_semestrales)
-    datos.add_series(f"Ahorro neto acumulado en {moneda}", fin.ahorro_neto_acumulado_semestral)
+    datos.categories = [f"S{s}" for s in semestres]
+    for _, nombre, puntos in visibles:
+        datos.add_series(nombre, puntos)
     f.chart.replace_data(datos)
-    _serie_a_linea(f.chart, indice=2, color=COLOR_AHORRO_NETO)
+    # python-pptx da el formato por posición: sin esto, al ocultar una serie la siguiente toma su color.
+    for serie, (clave, _, _) in zip(f.chart.plots[0].series, visibles):
+        if clave in COLORES_BARRAS:
+            serie.format.fill.solid()
+            serie.format.fill.fore_color.theme_color = COLORES_BARRAS[clave]
+    for indice, (clave, _, _) in enumerate(visibles):
+        if clave == "neto":
+            _serie_a_linea(f.chart, indice=indice, color=COLOR_AHORRO_NETO)
 
 
 def _serie_a_linea(grafico, indice: int, color: str) -> None:
@@ -511,6 +543,8 @@ def _serie_a_linea(grafico, indice: int, color: str) -> None:
     for eje in barras.findall(f"{{{NS_C}}}axId"):
         grafico_linea.append(copy.deepcopy(eje))
     barras.addnext(grafico_linea)
+    if barras.find(f"{{{NS_C}}}ser") is None:  # solo quedó la línea: sin grupo de barras vacío
+        area.remove(barras)
 
 
 def _imagen(slide, nombre: str, contenido: bytes | None) -> None:

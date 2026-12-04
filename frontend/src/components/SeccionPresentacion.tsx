@@ -3,7 +3,7 @@
 import { Presentation } from "lucide-react";
 import { useState } from "react";
 import { api, ErrorApi } from "@/lib/api";
-import type { DiapositivaPpt, Entradas, KitsOpcion } from "@/lib/tipos";
+import type { DiapositivaPpt, Entradas, KitsOpcion, OcultosFinanciacion } from "@/lib/tipos";
 import { Aviso, Boton, Seccion } from "./ui";
 
 type Imagen = "logo" | "planta" | "montaje";
@@ -62,11 +62,13 @@ export function SeccionPresentacion({
   diapositivas,
   opcionesPpt,
   cantidadOpcionesPpt,
+  ocultosFinanciacion,
 }: {
   e: Entradas;
   diapositivas: DiapositivaPpt[];
   opcionesPpt: KitsOpcion[] | null;
   cantidadOpcionesPpt: number | null;
+  ocultosFinanciacion: OcultosFinanciacion;
 }) {
   const [imagenes, setImagenes] = useState<Partial<Record<Imagen, File>>>({});
   const [excluidas, setExcluidas] = useState<Set<number>>(new Set());
@@ -98,6 +100,7 @@ export function SeccionPresentacion({
           .sort((a, b) => a - b),
         textoBancario,
         textoCfi,
+        graficoFinanciacion: ocultosFinanciacion,
         imagenes,
       });
     } catch (err) {

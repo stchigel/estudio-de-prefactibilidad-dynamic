@@ -1,4 +1,4 @@
-import type { ConsumoMensual, Entradas, KitsOpcion, RespuestaExtraccion } from "./tipos";
+import type { ConsumoMensual, Entradas, KitsOpcion, OcultosFinanciacion, RespuestaExtraccion } from "./tipos";
 
 export const MESES = ["ENE", "FEB", "MAR", "ABR", "MAY", "JUN", "JUL", "AGO", "SEP", "OCT", "NOV", "DIC"];
 
@@ -88,6 +88,8 @@ export interface Borrador {
   opcionesPpt?: KitsOpcion[] | null;
   /** Cuántas opciones van a la tabla del PowerPoint (decide si sale la diapositiva de opciones). */
   cantidadOpcionesPpt?: number | null;
+  /** Lo ocultado del gráfico de financiamiento; sin dato (borrador anterior) se ve completo. */
+  ocultosFinanciacion?: OcultosFinanciacion;
 }
 
 const CLAVE = "prefactibilidad:borrador";

@@ -10,7 +10,7 @@ import re
 import tempfile
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any, Literal
 from urllib.parse import quote
 
 from dotenv import load_dotenv
@@ -19,16 +19,24 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
 from PIL import UnidentifiedImageError
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, ValidationError
 from starlette.background import BackgroundTask
 
 from api import acceso
 from exportes.excel import exportar_excel
-from exportes.powerpoint import DIAPOSITIVA_OPCIONES, DIAPOSITIVAS, DatosPpt, OpcionPpt, generar_ppt
+from exportes.powerpoint import (
+    DIAPOSITIVA_OPCIONES,
+    DIAPOSITIVAS,
+    DatosPpt,
+    OcultosFinanciacion,
+    OpcionPpt,
+    generar_ppt,
+)
 from extraccion.derivados import sugerir
 from extraccion.esquema import FacturaExtraida
 from extraccion.extractor import ExtraccionFallida, ExtraccionNoConfigurada, extraer_facturas
 from motor import calcular, catalogo_vigente, parametros_vigentes
+from motor.calculo import ANIOS_FINANCIACION
 from motor.consumos import LecturaMensual, consolidar
 from motor.modelos import (
     HORAS_POR_DIA,
@@ -159,6 +167,27 @@ class KitsOpcion(BaseModel):
     kit2: Kit | None = None
 
 
+SerieFinanciacion = Literal["pagos", "ahorros", "neto"]
+
+
+class PuntoOculto(BaseModel):
+    serie: SerieFinanciacion
+    semestre: int = Field(ge=1, le=2 * ANIOS_FINANCIACION)
+
+
+class OcultosPedido(BaseModel):
+    """Lo ocultado del gráfico de financiamiento: series enteras, semestres enteros y puntos sueltos."""
+
+    series: list[SerieFinanciacion] = []
+    semestres: list[Annotated[int, Field(ge=1, le=2 * ANIOS_FINANCIACION)]] = []
+    puntos: list[PuntoOculto] = []
+
+    def para_ppt(self) -> OcultosFinanciacion:
+        return OcultosFinanciacion(
+            frozenset(self.series), frozenset(self.semestres), frozenset((p.serie, p.semestre) for p in self.puntos)
+        )
+
+
 class PedidoPpt(BaseModel):
     entradas: Entradas
     incluir_opciones: bool = True
@@ -167,6 +196,7 @@ class PedidoPpt(BaseModel):
     diapositivas_excluidas: list[int] = []  # selector de páginas (números de DIAPOSITIVAS)
     texto_bancario: str | None = None
     texto_cfi: str | None = None
+    grafico_financiacion: OcultosPedido | None = None  # sin dato, el gráfico sale completo
 
 
 def _mismos_kits(a: Kit, b: Kit | None, c: Kit, d: Kit | None) -> bool:
@@ -230,7 +260,8 @@ async def exportar_ppt(
         contenido = await run_in_threadpool(
             generar_ppt,
             DatosPpt(
-                e, resultado, opciones, limitado, pedido.texto_bancario, pedido.texto_cfi, excluidas, imagenes
+                e, resultado, opciones, limitado, pedido.texto_bancario, pedido.texto_cfi, excluidas, imagenes,
+                (pedido.grafico_financiacion or OcultosPedido()).para_ppt(),
             ),
         )
     except UnidentifiedImageError as exc:

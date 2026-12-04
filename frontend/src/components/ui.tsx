@@ -235,6 +235,8 @@ export function Boton({
   icono,
   titulo,
   autoFoco,
+  expandido,
+  controla,
 }: {
   children: ReactNode;
   onClick?: () => void;
@@ -247,6 +249,9 @@ export function Boton({
   titulo?: string;
   /** Recibe el foco al abrirse el diálogo que lo contiene. */
   autoFoco?: boolean;
+  /** Para un botón que abre y cierra un panel, y el id de ese panel. */
+  expandido?: boolean;
+  controla?: string;
 }) {
   const estilos = {
     primario: "bg-acento text-sobre-acento hover:bg-acento-fuerte active:bg-acento-fuerte",
@@ -262,6 +267,8 @@ export function Boton({
       title={titulo}
       autoFocus={autoFoco}
       aria-busy={cargando || undefined}
+      aria-expanded={expandido}
+      aria-controls={controla}
       className={`inline-flex h-9 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md px-3.5 text-sm font-medium transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:size-4 ${estilos}`}
     >
       {cargando ? <LoaderCircle aria-hidden className="animate-spin" /> : icono}

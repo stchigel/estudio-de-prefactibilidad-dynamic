@@ -4,7 +4,7 @@ import { ArrowLeft, FilePlus, FileSpreadsheet, LoaderCircle } from "lucide-react
 import { useEffect, useState } from "react";
 import { api, ErrorApi } from "@/lib/api";
 import { fmt } from "@/lib/estado";
-import type { Entradas, KitsOpcion, OpcionesFormulario, Resultado } from "@/lib/tipos";
+import type { Entradas, KitsOpcion, OcultosFinanciacion, OpcionesFormulario, Resultado } from "@/lib/tipos";
 import { GraficoFinanciacion, GraficoMensual, GraficoRoi } from "./Graficos";
 import { describirKits } from "./PasoOpciones";
 import { SeccionPresentacion } from "./SeccionPresentacion";
@@ -30,6 +30,8 @@ export function PasoResultados({
   opciones,
   opcionesPpt,
   cantidadOpcionesPpt,
+  ocultosFinanciacion,
+  alCambiarOcultos,
   alCambiar,
   alVolver,
   alNueva,
@@ -38,6 +40,8 @@ export function PasoResultados({
   opciones: OpcionesFormulario;
   opcionesPpt: KitsOpcion[] | null;
   cantidadOpcionesPpt: number | null;
+  ocultosFinanciacion: OcultosFinanciacion;
+  alCambiarOcultos: (o: OcultosFinanciacion) => void;
   alCambiar: (c: Partial<Entradas>) => void;
   alVolver: () => void;
   alNueva: () => void;
@@ -169,7 +173,9 @@ export function PasoResultados({
           <div className="grid gap-6 lg:grid-cols-2">
             <GraficoMensual r={r} />
             <GraficoRoi r={r} />
-            {e.financiacion.porcentaje > 0 && <GraficoFinanciacion r={r} />}
+            {e.financiacion.porcentaje > 0 && (
+              <GraficoFinanciacion r={r} ocultos={ocultosFinanciacion} alCambiar={alCambiarOcultos} />
+            )}
             <Seccion titulo="Impacto ambiental">
               <dl className="grid grid-cols-2 gap-x-6 gap-y-5 text-sm">
                 <div>
@@ -202,6 +208,7 @@ export function PasoResultados({
             diapositivas={opciones.diapositivas}
             opcionesPpt={opcionesPpt}
             cantidadOpcionesPpt={cantidadOpcionesPpt}
+            ocultosFinanciacion={ocultosFinanciacion}
           />
         </>
       )}

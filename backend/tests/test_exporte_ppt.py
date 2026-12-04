@@ -6,9 +6,10 @@ from dataclasses import replace
 import pytest
 from PIL import Image
 from pptx import Presentation
+from pptx.enum.dml import MSO_THEME_COLOR
 
 from casos.definiciones import plecor
-from exportes.powerpoint import DIAPOSITIVAS, DatosPpt, OpcionPpt, generar_ppt, numero
+from exportes.powerpoint import DIAPOSITIVAS, DatosPpt, OcultosFinanciacion, OpcionPpt, generar_ppt, numero
 from motor import calcular
 from motor.modelos import Capacitores, Financiacion, OrigenConsumo
 from motor.opciones import buscar_opciones
@@ -233,3 +234,50 @@ def test_la_tabla_resalta_la_elegida_y_no_la_recomendada():
     assert resaltadas == [opciones.index(elegida)]
     todo = "\n".join(textos)
     assert "Opción Elegida" in todo and "Se marca la opción elegida" in todo and "{{" not in todo
+
+
+def _financiacion_ppt(e, r, **ocultos):
+    prs, _ = _generar(DatosPpt(e, r, ocultos_financiacion=OcultosFinanciacion(**ocultos)))
+    return next((f.chart for s in prs.slides for f in _formas(s) if f.name == "GRAFICO:financiacion"), None), prs
+
+
+def _series(grafico):
+    return {s.name.split(" en ")[0]: s for p in grafico.plots for s in p.series}
+
+
+def test_financiacion_oculta_semestres_y_puntos(simple):
+    e, r = simple
+    g, _ = _financiacion_ppt(e, r, semestres=frozenset({4}), puntos=frozenset({("ahorros", 2), ("neto", 3)}))
+    assert list(g.plots[0].categories) == ["S1", "S2", "S3"] + [f"S{i}" for i in range(5, 15)]
+    s = _series(g)
+    assert s["Ahorros"].values[1] is None and s["Ahorro neto acumulado"].values[2] is None
+    esperado = [v for i, v in enumerate(r.financiacion.pagos_semestrales, 1) if i != 4]
+    assert list(s["Pagos"].values) == pytest.approx(esperado)  # los demás no se recalculan
+
+
+def test_financiacion_serie_oculta_conserva_colores(simple):
+    e, r = simple
+    g, _ = _financiacion_ppt(e, r, series=frozenset({"pagos"}))
+    assert list(_series(g)) == ["Ahorros", "Ahorro neto acumulado"]
+    assert g.plots[0].series[0].format.fill.fore_color.theme_color == MSO_THEME_COLOR.ACCENT_2
+
+
+def test_financiacion_solo_la_linea(simple):
+    e, r = simple
+    g, _ = _financiacion_ppt(e, r, series=frozenset({"pagos", "ahorros"}))
+    assert len(g.plots) == 1 and list(_series(g)) == ["Ahorro neto acumulado"]
+    assert g._chartSpace.find(".//{*}barChart") is None
+
+
+@pytest.mark.parametrize(
+    "ocultos",
+    [
+        {"series": frozenset({"pagos", "ahorros", "neto"})},
+        {"semestres": frozenset(range(1, 15))},
+        {"puntos": frozenset((s, i) for s in ("pagos", "ahorros", "neto") for i in range(1, 15))},
+    ],
+)
+def test_financiacion_sin_nada_visible_quita_el_grafico(simple, ocultos):
+    e, r = simple
+    g, prs = _financiacion_ppt(e, r, **ocultos)
+    assert g is None and len(prs.slides) == 14  # la diapositiva queda

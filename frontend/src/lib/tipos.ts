@@ -212,6 +212,15 @@ export interface DiapositivaPpt {
 }
 
 /** Kits de una opción de la lista, tal como los espera el exporte de PowerPoint. */
+export type SerieFinanciacion = "pagos" | "ahorros" | "neto";
+
+/** Lo ocultado del gráfico de financiamiento (semestres desde 1). Viaja al exportar el PowerPoint. */
+export interface OcultosFinanciacion {
+  series: SerieFinanciacion[];
+  semestres: number[];
+  puntos: { serie: SerieFinanciacion; semestre: number }[];
+}
+
 export interface KitsOpcion {
   kit1: Kit;
   kit2: Kit | null;

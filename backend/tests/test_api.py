@@ -183,3 +183,38 @@ def test_exportar_ppt_incluye_un_kit_agregado_a_mano():
     tabla = next(f.table for s in prs.slides for f in s.shapes if getattr(f, "has_table", False) and f.has_table and f.name == "TABLA:opciones")
     potencias = [fila.cells[1].text for fila in list(tabla.rows)[1:]]
     assert any(p.startswith("48,7") for p in potencias)  # 3 x 16,24 kWp
+
+
+def _pedir_ppt(entradas, grafico):
+    datos = json.dumps({"entradas": entradas, "incluir_opciones": False, "grafico_financiacion": grafico})
+    return cliente.post("/api/exportes/ppt", data={"datos": datos})
+
+
+def _grafico_fin(contenido):
+    from pptx import Presentation
+
+    prs = Presentation(io.BytesIO(contenido))
+    return next((f.chart for s in prs.slides for f in s.shapes if f.name == "GRAFICO:financiacion"), None)
+
+
+def test_exportar_ppt_con_datos_ocultos():
+    punto = {"serie": "neto", "semestre": 1}
+    grafico = {"series": ["neto"], "semestres": [1, 1], "puntos": [punto, punto]}  # solapados y repetidos
+    r = _pedir_ppt(PLECOR["entradas"], grafico)
+    assert r.status_code == 200
+    g = _grafico_fin(r.content)
+    assert len(g.plots) == 1 and len(g.plots[0].series) == 2 and list(g.plots[0].categories)[0] == "S2"
+
+
+@pytest.mark.parametrize(
+    "grafico",
+    [{"series": ["otra"]}, {"semestres": [0]}, {"semestres": [15]}, {"puntos": [{"serie": "pagos", "semestre": 15}]}],
+)
+def test_exportar_ppt_rechaza_ocultos_inexistentes(grafico):
+    assert _pedir_ppt(PLECOR["entradas"], grafico).status_code == 422
+
+
+def test_exportar_ppt_con_ocultos_y_sin_financiacion():
+    entradas = {**PLECOR["entradas"], "financiacion": {**PLECOR["entradas"]["financiacion"], "porcentaje": 0}}
+    r = _pedir_ppt(entradas, {"series": ["pagos"]})
+    assert r.status_code == 200 and _grafico_fin(r.content) is None
