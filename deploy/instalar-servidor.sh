@@ -27,7 +27,7 @@ ORIGEN_FRONTEND="${ORIGEN_FRONTEND%/}"
 echo "==> Paquetes del sistema"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -y
-apt-get install -y python3 python3-venv python3-pip caddy ufw
+apt-get install -y python3 python3-venv python3-pip caddy ufw curl
 python3 -c 'import sys; sys.exit(sys.version_info < (3, 12))' \
     || { echo "Hace falta Python 3.12 o superior (Ubuntu 24.04 lo trae)." >&2; exit 1; }
 
