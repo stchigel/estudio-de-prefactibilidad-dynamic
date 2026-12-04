@@ -349,12 +349,9 @@ def _financiacion(e: Entradas, inversion: float, ahorro_usd: float) -> Resultado
 
     pagos = [propio + pago(1)] + [pago(k) for k in range(2, ANIOS_FINANCIACION + 1)]
 
-    # Semestral: las cuotas y los intereses se reparten parejo en los dos semestres del año;
-    # el anticipo se paga en el primero. El ahorro es constante, así que también se parte en dos.
-    pagos_sem = []
-    for anio in range(1, ANIOS_FINANCIACION + 1):
-        mitad = pago(anio) / 2
-        pagos_sem += [mitad + (propio if anio == 1 else 0.0), mitad]
+    # Semestral: cada pago anual (cuotas, intereses y, en el año 1, el anticipo) se reparte
+    # parejo en sus dos semestres. El ahorro es constante, así que también se parte en dos.
+    pagos_sem = [p / 2 for p in pagos for _ in range(2)]
     ahorros_sem = [ahorro_usd / 2] * (2 * ANIOS_FINANCIACION)
     # Ahorro neto acumulado: lo que se ahorró menos lo que se pagó, hasta cada semestre. Se muestra
     # sin bajar de cero: mientras el anticipo no se recupera, la línea queda en 0.

@@ -110,11 +110,13 @@ def test_financiacion_semestral():
     r = calcular(replace(e, financiacion=Financiacion(0.8, plazo_anios=5, gracia_anios=1, tasa=0.02, gastos_adm=0.01)))
     f = r.financiacion
     assert len(f.pagos_semestrales) == len(f.ahorros_semestrales) == len(f.ahorro_neto_acumulado_semestral) == 14
-    # Los dos semestres de cada año suman el pago anual (el anticipo cae en el primer semestre).
+    # Los dos semestres de cada año suman el pago anual.
     for anio in range(7):
         assert f.pagos_semestrales[2 * anio] + f.pagos_semestrales[2 * anio + 1] == pytest.approx(f.pagos[anio])
+    # El anticipo se paga en dos mitades: S1 y S2 quedan iguales (anticipo/2 + intereses de gracia/2).
     anticipo = r.inversion.total_usd - f.monto_financiado
-    assert f.pagos_semestrales[0] - f.pagos_semestrales[1] == pytest.approx(anticipo)
+    mitad_s = anticipo / 2 + f.monto_financiado * 0.03 / 2
+    assert f.pagos_semestrales[:2] == [pytest.approx(mitad_s)] * 2
     assert f.ahorros_semestrales == [pytest.approx(r.economia.ahorro_anual_usd / 2)] * 14
     # Ahorro neto acumulado = Σ(ahorros − pagos), sin bajar de cero: mientras el anticipo no se
     # recupera vale 0; termina en ahorros totales menos pagos totales.
@@ -122,9 +124,12 @@ def test_financiacion_semestral():
     for i, (a, p) in enumerate(zip(f.ahorros_semestrales, f.pagos_semestrales)):
         esperado += a - p
         assert neto[i] == pytest.approx(max(0.0, esperado))
-    assert neto[0] == 0  # el anticipo del primer semestre supera al ahorro
     assert all(x >= 0 for x in neto)
     assert neto[-1] == pytest.approx(max(0.0, 7 * r.economia.ahorro_anual_usd - sum(f.pagos)))
+    # Con un anticipo grande, aun partido en dos supera al ahorro del semestre: la línea queda en 0.
+    g = calcular(replace(e, financiacion=Financiacion(0.2, plazo_anios=5, gracia_anios=1, tasa=0.02))).financiacion
+    assert g.pagos_semestrales[0] > g.ahorros_semestrales[0]
+    assert g.ahorro_neto_acumulado_semestral[:2] == [0, 0]
 
 
 def test_varios_anios_de_gracia():

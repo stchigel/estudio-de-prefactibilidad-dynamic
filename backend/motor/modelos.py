@@ -292,7 +292,7 @@ class ResultadoFinanciacion:
     canon_anual: float
     pagos: list[float]  # años 1..7
     ahorros: list[float]
-    # Mismos 7 años por semestre (14 valores): el anticipo cae en el semestre 1.
+    # Mismos 7 años por semestre (14 valores): el anticipo se paga mitad en S1 y mitad en S2.
     pagos_semestrales: list[float] = field(default_factory=list)
     ahorros_semestrales: list[float] = field(default_factory=list)
     ahorro_neto_acumulado_semestral: list[float] = field(default_factory=list)
