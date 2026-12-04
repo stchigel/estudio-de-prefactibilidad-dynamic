@@ -91,6 +91,20 @@ def test_extraer_devuelve_sugerencias(monkeypatch):
     assert s["provincia"] == "Santa Fe" and s["potencia_contratada_kw"] == 120
 
 
+def test_extraer_llega_hasta_el_proveedor_de_ia(monkeypatch):
+    # Solo se simula la llamada a la IA: el endpoint tiene que usar el extractor real. Simular
+    # api.main.extraer_facturas ocultó que el endpoint, con el mismo nombre, tapaba al importado.
+    import extraccion.extractor as extractor
+    from extraccion.esquema import FacturasExtraidas
+    from test_extraccion import factura_epe
+
+    monkeypatch.setenv("EXTRACCION_PROVEEDOR", "claude")
+    monkeypatch.setattr(extractor, "_extraer_con_claude", lambda *_: FacturasExtraidas(facturas=[factura_epe()]))
+    r = cliente.post("/api/facturas/extraer", files=[("archivos", ("07-2026.pdf", b"%PDF", "application/pdf"))])
+    assert r.status_code == 200, r.text
+    assert r.json()["facturas"][0]["archivo"] == "07-2026.pdf"
+
+
 def test_extraer_un_pdf_con_varias_facturas(monkeypatch):
     import api.main as m
     from test_extraccion import N, factura_epe

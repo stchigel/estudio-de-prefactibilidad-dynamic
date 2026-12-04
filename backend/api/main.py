@@ -248,7 +248,7 @@ TAMANIO_MAXIMO_FACTURA = 30 * 1024 * 1024  # límite de la API de Claude: 32 MB 
 
 
 @app.post("/api/facturas/extraer")
-async def extraer_facturas(request: Request, archivos: list[UploadFile]) -> dict[str, Any]:
+async def extraer_de_archivos(request: Request, archivos: list[UploadFile]) -> dict[str, Any]:
     """Extrae las facturas (§5.2) y devuelve los datos sugeridos para el formulario (§5.3–5.4).
 
     Un archivo puede traer varias facturas (p. ej. un PDF con los 12 meses): cada una es una entrada.
